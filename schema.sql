@@ -49,7 +49,7 @@ INSERT INTO schedules (route_id, stop_id, departure_time, day_of_week)
 SELECT
     (SELECT id FROM routes WHERE name = 'Pangyo Internal Shuttle' LIMIT 1),
     si.id,
-    '08:00:00',
+    '08:00:00'::time,
     d.day
 FROM stop_ids si, generate_series(1, 5) AS d(day)
 WHERE si.name = 'Pangyo Station Exit 3'
@@ -57,7 +57,7 @@ UNION ALL
 SELECT
     (SELECT id FROM routes WHERE name = 'Pangyo Internal Shuttle' LIMIT 1),
     si.id,
-    '08:05:00',
+    '08:05:00'::time,
     d.day
 FROM stop_ids si, generate_series(1, 5) AS d(day)
 WHERE si.name = 'H-Square'
@@ -65,7 +65,7 @@ UNION ALL
 SELECT
     (SELECT id FROM routes WHERE name = 'Pangyo Internal Shuttle' LIMIT 1),
     si.id,
-    '08:10:00',
+    '08:10:00'::time,
     d.day
 FROM stop_ids si, generate_series(1, 5) AS d(day)
 WHERE si.name = 'NC Soft'
@@ -73,7 +73,7 @@ UNION ALL
 SELECT
     (SELECT id FROM routes WHERE name = 'Pangyo Internal Shuttle' LIMIT 1),
     si.id,
-    '08:15:00',
+    '08:15:00'::time,
     d.day
 FROM stop_ids si, generate_series(1, 5) AS d(day)
 WHERE si.name = 'Kakao Mobility';
