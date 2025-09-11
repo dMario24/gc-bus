@@ -143,7 +143,7 @@ export default function HomePage() {
                   {bookingState[schedule.id] ? 'Booking...' : (schedule.remainingSeats > 0 ? 'Book Now' : 'Full')}
                 </Button>
               </CardBody>
-            </card>
+            </Card>
           ))}
         </div>
       ) : (
