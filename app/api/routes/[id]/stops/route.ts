@@ -4,10 +4,10 @@ import { prisma } from '@/lib/prisma';
 import { NextResponse } from 'next/server';
 
 interface Params {
-  params: { routeId: string };
+  params: { id: string };
 }
 
-// POST /api/routes/[routeId]/stops - Creates a new stop for a route
+// POST /api/routes/[id]/stops - Creates a new stop for a route
 export async function POST(request: Request, { params }: Params) {
   const session = await getServerSession(authOptions);
   if (session?.user.role !== 'OPS_ADMIN') {
@@ -24,7 +24,7 @@ export async function POST(request: Request, { params }: Params) {
       data: {
         name,
         order: Number(order),
-        routeId: params.routeId,
+        routeId: params.id,
       },
     });
     return NextResponse.json(newStop, { status: 201 });
