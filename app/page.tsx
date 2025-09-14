@@ -1,103 +1,154 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSession } from 'next-auth/react';
+import {
+  Card,
+  CardHeader,
+  CardBody,
+  Button,
+  Spinner,
+  Select,
+  SelectItem,
+} from '@heroui/react';
+import { Schedule, Route, Bus } from '@prisma/client';
+import AuthButtons from '@/components/AuthButtons';
+import Link from 'next/link';
+
+type ScheduleWithDetails = Schedule & {
+  route: Route;
+  bus: Bus;
+  remainingSeats: number;
+};
+
+export default function HomePage() {
+  const { status } = useSession();
+  const [schedules, setSchedules] = useState<ScheduleWithDetails[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [selectedDay, setSelectedDay] = useState<string>(String(new Date().getDay()));
+  const [bookingState, setBookingState] = useState<{ [key: string]: boolean }>({});
+
+  const fetchSchedules = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const response = await fetch('/api/public/schedules');
+      if (!response.ok) throw new Error('Failed to fetch schedules');
+      const data = await response.json();
+      setSchedules(data);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (status === 'authenticated') {
+      fetchSchedules();
+    }
+  }, [status, fetchSchedules]);
+
+  const handleBook = async (scheduleId: string) => {
+    setBookingState(prev => ({ ...prev, [scheduleId]: true }));
+    try {
+      const response = await fetch('/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scheduleId }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to book shuttle.');
+      }
+      alert('Booking successful!');
+      fetchSchedules(); // Refresh the list to show updated seat count
+    } catch (err: any) {
+      alert(`Error: ${err.message}`);
+    } finally {
+      setBookingState(prev => ({ ...prev, [scheduleId]: false }));
+    }
+  };
+
+  const filteredSchedules = useMemo(() => {
+    return schedules.filter(s => String(s.dayOfWeek) === selectedDay);
+  }, [schedules, selectedDay]);
+
+  const formatTime = (date: string | Date) => new Date(date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+
+  const days = [
+    { value: '1', label: 'Monday' }, { value: '2', label: 'Tuesday' },
+    { value: '3', label: 'Wednesday' }, { value: '4', label: 'Thursday' },
+    { value: '5', label: 'Friday' }, { value: '6', label: 'Saturday' },
+    { value: '0', label: 'Sunday' },
+  ];
+
+  if (status === 'loading' || (status === 'authenticated' && isLoading)) {
+    return <div className="flex min-h-screen items-center justify-center"><Spinner label="Loading..." /></div>;
+  }
+
+  if (status === 'unauthenticated') {
+    return (
+        <main className="flex min-h-screen flex-col items-center justify-center p-8 text-center">
+            <h1 className="text-3xl font-bold mb-4">Welcome to the Shuttle Bus Service</h1>
+            <p className="mb-8">Please sign in to view schedules and book your ride.</p>
+            <AuthButtons />
+        </main>
+    );
+  }
+
   return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm/6 text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-[family-name:var(--font-geist-mono)] font-semibold">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <div className="min-h-screen p-4 sm:p-8">
+      <header className="flex justify-between items-center mb-6">
+        <h1 className="text-2xl font-bold">Available Shuttles</h1>
+        <div className="flex items-center gap-4">
+          <Link href="/my-bookings">
+            <Button color="primary" variant="bordered">My Bookings</Button>
+          </Link>
+          <Link href="/my-coupons">
+            <Button color="primary" variant="bordered">My Coupons</Button>
+          </Link>
+          <AuthButtons />
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+      </header>
+
+      <div className="mb-4 max-w-xs">
+        <Select label="Select a day" items={days} selectedKeys={[selectedDay]} onChange={(e) => setSelectedDay(e.target.value)}>
+          {(day) => <SelectItem key={day.value}>{day.label}</SelectItem>}
+        </Select>
+      </div>
+
+      {error && <p className="text-red-500">Error: {error}</p>}
+
+      {filteredSchedules.length > 0 ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          {filteredSchedules.map(schedule => (
+            <Card key={schedule.id}>
+              <CardHeader className="flex flex-col items-start">
+                <p className="text-xs uppercase font-bold">{schedule.route.name}</p>
+                <h4 className="font-bold text-large">{formatTime(schedule.departureTime)}</h4>
+              </CardHeader>
+              <CardBody>
+                <p className="text-sm">Bus: {schedule.bus.licensePlate}</p>
+                <p className={`text-sm font-bold ${schedule.remainingSeats > 5 ? 'text-green-600' : 'text-orange-600'}`}>
+                  {schedule.remainingSeats} seats available
+                </p>
+                <Button
+                  className="mt-4 w-full"
+                  color="primary"
+                  disabled={schedule.remainingSeats <= 0 || bookingState[schedule.id]}
+                  onClick={() => handleBook(schedule.id)}
+                  isLoading={bookingState[schedule.id]}
+                >
+                  {bookingState[schedule.id] ? 'Booking...' : (schedule.remainingSeats > 0 ? 'Book Now' : 'Full')}
+                </Button>
+              </CardBody>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <p>No schedules available for the selected day.</p>
+      )}
     </div>
   );
 }
